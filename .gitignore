@@ -23,5 +23,6 @@ yarn-error.log*
 *.zip
 *.tar.gz
 
-# Local env files
+# Environment variables
+.env
 .env*.local

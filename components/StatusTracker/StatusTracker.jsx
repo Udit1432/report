@@ -55,9 +55,33 @@ export default function StatusTracker({ currentLang, activeComplaintId }) {
     ]
   });
 
-  const handleSearch = (e) => {
+  const handleSearch = async (e) => {
     e.preventDefault();
     if (!searchId.trim()) return;
+
+    try {
+      const res = await fetch(`/api/complaints/${encodeURIComponent(searchId.trim())}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.complaint) {
+          const c = data.complaint;
+          setComplaintStatus({
+            id: c.ackNumber,
+            category: c.category,
+            filingDate: new Date(c.createdAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+            complainant: c.complainantName,
+            investigationOfficer: c.investigationOfficer || 'Inspector V. Sharma (Cyber Cell)',
+            currentStage: c.stage || 1,
+            frozenAmount: c.frozenAmount || 'Pending Notice',
+            bankNoticeSent: c.bankNoticeIssued ? 'Section 91 Notice Issued to Nodal Bank' : 'Awaiting Review',
+            timeline: c.timeline && c.timeline.length > 0 ? c.timeline : complaintStatus.timeline,
+          });
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn("API tracker lookup fallback:", err);
+    }
 
     setComplaintStatus(prev => ({
       ...prev,

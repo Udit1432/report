@@ -4,7 +4,6 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext(null);
 
-// Pre-seeded demo accounts for instant testing
 export const DEMO_ACCOUNTS = {
   citizen: {
     id: "usr_citizen_101",
@@ -35,7 +34,6 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Initialize from localStorage if present
   useEffect(() => {
     try {
       const stored = localStorage.getItem('cybercop_user_session');
@@ -49,13 +47,39 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Login handler
-  const login = (role = 'citizen', customData = null) => {
-    let userData;
-    if (customData) {
-      userData = { ...customData, role };
-    } else {
-      userData = DEMO_ACCOUNTS[role] || DEMO_ACCOUNTS.citizen;
+  // Login handler connected to MongoDB API
+  const login = async (role = 'citizen', customData = null) => {
+    let userData = null;
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role,
+          email: customData?.email,
+          phone: customData?.phone,
+          badgeNumber: customData?.badgeNumber,
+          customData,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.user) {
+          userData = data.user;
+        }
+      }
+    } catch (apiErr) {
+      console.warn("API login network fallback:", apiErr);
+    }
+
+    if (!userData) {
+      if (customData) {
+        userData = { ...customData, role };
+      } else {
+        userData = DEMO_ACCOUNTS[role] || DEMO_ACCOUNTS.citizen;
+      }
     }
 
     setUser(userData);
@@ -65,28 +89,48 @@ export function AuthProvider({ children }) {
     return userData;
   };
 
-  // Register citizen
-  const register = (registrationData) => {
-    const newUser = {
-      id: `usr_citizen_${Date.now()}`,
-      name: registrationData.name,
-      email: registrationData.email,
-      phone: registrationData.phone,
-      role: 'citizen',
-      avatar: registrationData.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
-      idVerified: false,
-      aadhaarLast4: registrationData.aadhaar ? registrationData.aadhaar.slice(-4) : 'XXXX',
-      city: registrationData.city || 'Not specified'
-    };
+  // Register citizen handler connected to MongoDB API
+  const register = async (registrationData) => {
+    let userData = null;
 
-    setUser(newUser);
     try {
-      localStorage.setItem('cybercop_user_session', JSON.stringify(newUser));
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(registrationData),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.user) {
+          userData = data.user;
+        }
+      }
+    } catch (apiErr) {
+      console.warn("API register fallback:", apiErr);
+    }
+
+    if (!userData) {
+      userData = {
+        id: `usr_citizen_${Date.now()}`,
+        name: registrationData.name,
+        email: registrationData.email,
+        phone: registrationData.phone,
+        role: 'citizen',
+        avatar: registrationData.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
+        idVerified: false,
+        aadhaarLast4: registrationData.aadhaar ? registrationData.aadhaar.slice(-4) : 'XXXX',
+        city: registrationData.city || 'Not specified'
+      };
+    }
+
+    setUser(userData);
+    try {
+      localStorage.setItem('cybercop_user_session', JSON.stringify(userData));
     } catch (e) {}
-    return newUser;
+    return userData;
   };
 
-  // Logout handler
   const logout = () => {
     setUser(null);
     try {
@@ -94,7 +138,6 @@ export function AuthProvider({ children }) {
     } catch (e) {}
   };
 
-  // Authorization helper
   const isAuthorized = (allowedRoles = []) => {
     if (!user) return false;
     return allowedRoles.includes(user.role);

@@ -81,13 +81,31 @@ Date: ${draftDate}
     window.print();
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      const randomAck = `CYB-2026-${Math.floor(10000 + Math.random() * 90000)}`;
-      onSubmitSuccess(randomAck);
-    }, 1200);
+    let ackNumber = null;
+    try {
+      const res = await fetch('/api/complaints', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(complaintData),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ackNumber) {
+          ackNumber = data.ackNumber;
+        }
+      }
+    } catch (e) {
+      console.warn("API save fallback:", e);
+    }
+
+    if (!ackNumber) {
+      ackNumber = `CYB-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+    }
+
+    setIsSubmitting(false);
+    onSubmitSuccess(ackNumber);
   };
 
   return (

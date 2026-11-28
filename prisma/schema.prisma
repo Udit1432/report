@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// -------------------------------------------------------------
+// STUDENT & ACADEMIC MODELS
+// -------------------------------------------------------------
+
+model Student {
+  id         String    @id @default(cuid())
+  name       String
+  email      String    @unique
+  rollNumber String?   @unique
+  course     String?
+  courseId   String?
+  courseRel  Course?   @relation(fields: [courseId], references: [id])
+  department String?
+  semester   Int?      @default(1)
+  phone      String?
+  address    String?
+  gender     String?
+  dob        DateTime?
+  status     String    @default("ACTIVE") // "ACTIVE", "GRADUATED", "SUSPENDED"
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("students")
+}
+
+model Course {
+  id          String    @id @default(cuid())
+  code        String    @unique // e.g. "CYBER-101", "CS-202"
+  title       String
+  department  String?
+  credits     Int       @default(3)
+  description String?
+  students    Student[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("courses")
+}
+
+// -------------------------------------------------------------
+// USER & CITIZEN AUTHENTICATION MODELS
+// -------------------------------------------------------------
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  phone        String?
+  password     String      @default("demo123")
+  role         String      @default("citizen") // "citizen" | "officer" | "admin"
+  badgeNumber  String?     @unique
+  rank         String?
+  jurisdiction String?
+  aadhaarLast4 String?
+  city         String?
+  complaints   Complaint[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@map("users")
+}
+
+// -------------------------------------------------------------
+// CYBERCRIME COMPLAINT & INVESTIGATION MODELS
+// -------------------------------------------------------------
+
+model Complaint {
+  id                   String             @id @default(cuid())
+  ackNumber            String             @unique
+  userId               String?
+  user                 User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  complainantName      String
+  complainantPhone     String
+  complainantEmail     String?
+  complainantAddress   String?
+  complainantCity      String?
+  complainantState     String?
+  nearestPoliceStation String?
+  category             String
+  incidentDate         String?
+  incidentTime         String?
+  platform             String?
+  totalLossAmount      String?
+  currency             String             @default("INR")
+  suspectName          String?
+  suspectPhone         String?
+  suspectEmail         String?
+  suspectUpiId         String?
+  suspectBankAccount   String?
+  suspectSocialHandle  String?
+  incidentDescription  String?
+  stage                Int                @default(1)
+  bankNoticeIssued     Boolean            @default(false)
+  frozenAmount         String?            @default("₹0")
+  transactions         Transaction[]
+  evidenceList         Evidence[]
+  investigationLogs    InvestigationLog[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@map("complaints")
+}
+
+model Transaction {
+  id                  String    @id @default(cuid())
+  complaintId         String
+  complaint           Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  bankName            String?
+  senderAccountOrUpi  String?
+  receiverAccountOrUpi String?
+  utrNumber           String?
+  amount              String?
+  date                String?
+  status              String    @default("Debited") // "Debited", "Frozen", "Recovered", "Disputed"
+  createdAt           DateTime  @default(now())
+
+  @@map("transactions")
+}
+
+model Evidence {
+  id          String    @id @default(cuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  fileName    String
+  fileSize    String?
+  fileType    String?
+  category    String?   // "Bank Statement", "Chat Screenshot", "APK", "Audio"
+  fileUrl     String?
+  hashSha256  String?
+  status      String    @default("Verified")
+  createdAt   DateTime  @default(now())
+
+  @@map("evidence")
+}
+
+model InvestigationLog {
+  id          String    @id @default(cuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  step        Int
+  title       String
+  description String?
+  performedBy String?
+  date        String?
+  done        Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  @@map("investigation_logs")
+}

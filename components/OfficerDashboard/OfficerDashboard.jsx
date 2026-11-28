@@ -54,6 +54,42 @@ export default function OfficerDashboard({ onSwitchToLogin }) {
     }
   ]);
 
+  // Load complaints from MongoDB on mount
+  React.useEffect(() => {
+    async function fetchCases() {
+      try {
+        const res = await fetch('/api/complaints');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.complaints && data.complaints.length > 0) {
+            const formatted = data.complaints.map(c => ({
+              id: c.ackNumber,
+              complainant: c.complainantName,
+              phone: c.complainantPhone,
+              category: c.category,
+              reportedAmount: c.totalLossAmount ? `₹${c.totalLossAmount}` : '₹0',
+              frozenAmount: c.frozenAmount || 'Pending',
+              stage: c.stage || 1,
+              suspectUPI: c.suspectUpiId || 'N/A',
+              suspectPhone: c.suspectPhone || 'Unknown',
+              bankNoticeIssued: !!c.bankNoticeIssued,
+              lastUpdated: new Date(c.createdAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+            }));
+
+            setCases(prev => {
+              const existingIds = new Set(formatted.map(f => f.id));
+              const nonDuplicates = prev.filter(p => !existingIds.has(p.id));
+              return [...formatted, ...nonDuplicates];
+            });
+          }
+        }
+      } catch (e) {
+        console.warn("DB cases load fallback:", e);
+      }
+    }
+    fetchCases();
+  }, []);
+
   const [filterSearch, setFilterSearch] = useState('');
   const [actionNotice, setActionNotice] = useState(null);
 
@@ -105,7 +141,20 @@ export default function OfficerDashboard({ onSwitchToLogin }) {
   }
 
   // Handle Section 91 Bank Notice Dispatch
-  const handleIssueBankNotice = (caseId) => {
+  const handleIssueBankNotice = async (caseId) => {
+    try {
+      await fetch(`/api/complaints/${encodeURIComponent(caseId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bankNoticeIssued: true,
+          stage: 3,
+        }),
+      });
+    } catch (e) {
+      console.warn("DB patch notice fallback:", e);
+    }
+
     setCases(prev => prev.map(c => {
       if (c.id === caseId) {
         return {
@@ -122,7 +171,20 @@ export default function OfficerDashboard({ onSwitchToLogin }) {
   };
 
   // Handle Advancing Stage
-  const handleAdvanceStage = (caseId) => {
+  const handleAdvanceStage = async (caseId) => {
+    const currentCase = cases.find(c => c.id === caseId);
+    const nextStage = currentCase ? Math.min(currentCase.stage + 1, 5) : 2;
+
+    try {
+      await fetch(`/api/complaints/${encodeURIComponent(caseId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stage: nextStage }),
+      });
+    } catch (e) {
+      console.warn("DB patch stage fallback:", e);
+    }
+
     setCases(prev => prev.map(c => {
       if (c.id === caseId && c.stage < 5) {
         return { ...c, stage: c.stage + 1 };
